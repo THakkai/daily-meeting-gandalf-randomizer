@@ -89,8 +89,11 @@ function formatTime(d) {
 
 // ── Names ──────────────────────────────────────────────────────────────────
 // Deux noms qui ne diffèrent que par la casse désignent la même personne
+function normalizeName(name) {
+  return String(name ?? '').trim().toLocaleLowerCase('fr');
+}
 function sameName(a, b) {
-  return a.trim().toLocaleLowerCase('fr') === b.trim().toLocaleLowerCase('fr');
+  return normalizeName(a) === normalizeName(b);
 }
 
 // ── Statistics ─────────────────────────────────────────────────────────────
@@ -113,7 +116,10 @@ function resetResultDisplay() {
   if (confirmBtn) confirmBtn.style.display = 'none';
   pendingConfirmation = null;
   lastDrawTimestamp = null;
-  if (currentDraw) currentDraw.cancelled = true; // l'animation se termine, sans proposer de confirmation
+  if (currentDraw) {
+    currentDraw.cancelled = true; // l'animation se termine, sans proposer de confirmation
+    if (document.hidden) currentDraw.controller.abort(); // onglet en arrière-plan : ne pas la rejouer au retour
+  }
 }
 
 // ── Draw ───────────────────────────────────────────────────────────────────
@@ -244,15 +250,11 @@ async function confirmSpeech() {
   renderLog();
   renderParticipants();
 
-  // Save to Firebase
-  if (firebaseInitialized) {
-    await saveLogToFirebase(newEntry);
-    // Clear the current draw state after confirmation
-    await clearCurrentDraw();
-  }
-
-  // Reset the result display for the confirming user
+  // Les deux écritures partent tout de suite, avant celles d'un éventuel tirage suivant,
+  // et l'affichage est remis à zéro sans les attendre : pas de double confirmation
+  const writes = firebaseInitialized ? [saveLogToFirebase(newEntry), clearCurrentDraw()] : [];
   resetResultDisplay();
+  await Promise.all(writes);
 }
 
 // ── Participants ───────────────────────────────────────────────────────────

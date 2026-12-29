@@ -332,18 +332,19 @@
       btn.style.cssText = 'position:absolute;right:16px;bottom:16px;padding:10px 18px;font:bold 15px "Courier New",monospace;color:#f4ecd6;background:#141b3c;border:3px solid #f2b84b;cursor:pointer';
       box.append(view, live, btn); document.body.append(box);
       const g = view.getContext('2d'); g.imageSmoothingEnabled = false;
-      const audio = opts.sound ? music(S.times) : null;
+      let audio = null;
+      if (opts.sound) try { audio = music(S.times); } catch (e) { console.warn('OracleTirage : son indisponible', e); }
       let start = null, raf = 0, skipped = calm, ended = false;
       const finish = () => { if (opts.signal) opts.signal.removeEventListener('abort', finish); cancelAnimationFrame(raf); if (audio) audio.close(); box.remove(); document.removeEventListener('keydown', key); done(names[win]); };
       const act = () => { if (ended) finish(); else skipped = true; };
       const key = (e) => { if (e.key === 'Escape') act(); };
       if (opts.signal) opts.signal.addEventListener('abort', finish);
-      btn.addEventListener('click', act); document.addEventListener('keydown', key); btn.focus();
+      btn.addEventListener('click', act); document.addEventListener('keydown', key); if (!/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) btn.focus();   /* ne pas interrompre une saisie */
       const loop = (now) => {
         if (start === null) start = now;
         if (skipped) { skipped = false; start = now - 13800; if (audio) audio.suspend(); }
         const t = (now - start) / 1000;
-        frame(g, t, S);
+        try { frame(g, t, S); } catch (e) { console.error('OracleTirage :', e); finish(); return; }
         if (!ended && t > 13.6) { ended = true; btn.textContent = 'Continuer'; live.textContent = 'Le destin a désigné ' + names[win]; }
         raf = requestAnimationFrame(loop);
       };
