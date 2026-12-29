@@ -12,9 +12,9 @@ L'application implémente des limites de taux directement dans le code JavaScrip
 #### Limites Configurées
 
 ```javascript
-DRAW_COOLDOWN: 5000,        // 5 secondes entre tirages
-CONFIRM_COOLDOWN: 2000,     // 2 secondes entre confirmations
-CLEAR_LOG_COOLDOWN: 10000,  // 10 secondes entre suppressions de log
+Draw: 5000,        // 5 secondes entre tirages
+Confirm: 2000,     // 2 secondes entre confirmations
+ClearLog: 10000,  // 10 secondes entre suppressions de log
 ```
 
 ### 2. Protection Côté Base (FireBase)

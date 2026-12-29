@@ -22,9 +22,9 @@ let isUpdatingFromFirebase = false; // Flag to prevent circular updates
 
 // ── Rate Limiting (Anti-bot protection) ────────────────────────────────────
 const RATE_LIMITS = {
-  DRAW_COOLDOWN: 5000,        // 5 seconds between draws
-  CONFIRM_COOLDOWN: 2000,     // 2 seconds between confirmations
-  CLEAR_LOG_COOLDOWN: 10000,  // 10 seconds between log clears
+  Draw: 5000,        // 5 seconds between draws
+  Confirm: 2000,     // 2 seconds between confirmations
+  ClearLog: 10000,  // 10 seconds between log clears
 };
 
 const rateLimitState = {
@@ -36,7 +36,7 @@ const rateLimitState = {
 function canPerformAction(actionType) {
   const now = Date.now();
   const lastTime = rateLimitState[`last${actionType}Time`] ?? 0;
-  const cooldown = RATE_LIMITS[`${actionType.toUpperCase()}_COOLDOWN`] ?? 0;
+  const cooldown = RATE_LIMITS[actionType];
 
   return (now - lastTime) >= cooldown;
 }
@@ -48,7 +48,7 @@ function updateActionTime(actionType) {
 function getRemainingCooldown(actionType) {
   const now = Date.now();
   const lastTime = rateLimitState[`last${actionType}Time`] ?? 0; // ← 0 par défaut si undefined
-  const cooldown = RATE_LIMITS[`${actionType.toUpperCase()}_COOLDOWN`] ?? 0; // ← idem
+  const cooldown = RATE_LIMITS[actionType];
   const remaining = cooldown - (now - lastTime);
 
   return Math.max(0, Math.ceil(remaining / 1000));
@@ -94,6 +94,11 @@ function normalizeName(name) {
 }
 function sameName(a, b) {
   return normalizeName(a) === normalizeName(b);
+}
+
+// Les noms viennent de la base partagée : à échapper avant toute insertion en HTML
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 }
 
 // ── Statistics ─────────────────────────────────────────────────────────────
@@ -312,13 +317,13 @@ function renderParticipants() {
     return `
       <div class="participant-chip ${p.active ? 'is-active' : 'is-inactive'}"
            onclick="toggleParticipant(${i})" title="${p.active ? 'Exclure du tirage' : p.resting ? 'Passe son tour — cliquer pour le remettre dans le tirage' : 'Inclure dans le tirage'}">
-        <span class="chip-name">${p.name}${statsText}</span>
+        <span class="chip-name">${escapeHtml(p.name)}${statsText}</span>
         <button class="chip-toggle" onclick="event.stopPropagation(); toggleParticipant(${i})"
                 title="${p.active ? 'Désactiver' : 'Activer'}">
           ${p.active ? '🕯' : p.resting ? '💤' : '💀'}
         </button>
         <button class="chip-delete" onclick="event.stopPropagation(); removeParticipant(${i})"
-                title="Retirer définitivement ${p.name}">×</button>
+                title="Retirer définitivement ${escapeHtml(p.name)}">×</button>
       </div>
     `;
   }).join('');
@@ -367,10 +372,10 @@ function renderLog() {
     return `
       <div class="log-entry">
         <span class="log-index">${log.length - i}</span>
-        <span class="log-name">⚔ ${entry.name} <span class="log-stats">${percentage}%</span></span>
+        <span class="log-name">⚔ ${escapeHtml(entry.name)} <span class="log-stats">${percentage}%</span></span>
         <span class="log-datetime">
-          <span class="log-date">${entry.date}</span>
-          <span class="log-time">${entry.time}</span>
+          <span class="log-date">${escapeHtml(entry.date)}</span>
+          <span class="log-time">${escapeHtml(entry.time)}</span>
         </span>
       </div>
     `;
