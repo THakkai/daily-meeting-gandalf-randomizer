@@ -87,26 +87,16 @@ function formatTime(d) {
   return `${h}:${m}`;
 }
 
-// ── Statistics ─────────────────────────────────────────────────────────────
-function getDrawStats() {
-  const stats = {};
-  participants.forEach(p => {
-    stats[p.name] = 0;
-  });
-
-  log.forEach(entry => {
-    if (stats.hasOwnProperty(entry.name)) {
-      stats[entry.name]++;
-    }
-  });
-
-  return stats;
+// ── Names ──────────────────────────────────────────────────────────────────
+// Deux noms qui ne diffèrent que par la casse désignent la même personne
+function sameName(a, b) {
+  return a.trim().toLocaleLowerCase('fr') === b.trim().toLocaleLowerCase('fr');
 }
 
+// ── Statistics ─────────────────────────────────────────────────────────────
 function getDrawPercentage(name) {
   if (log.length === 0) return 0;
-  const stats = getDrawStats();
-  const count = stats[name] || 0;
+  const count = log.filter(entry => sameName(entry.name, name)).length;
   return Math.round((count / log.length) * 100);
 }
 
@@ -123,6 +113,7 @@ function resetResultDisplay() {
   if (confirmBtn) confirmBtn.style.display = 'none';
   pendingConfirmation = null;
   lastDrawTimestamp = null;
+  if (currentDraw) currentDraw.cancelled = true; // l'animation se termine, sans proposer de confirmation
 }
 
 // ── Draw ───────────────────────────────────────────────────────────────────
@@ -136,6 +127,20 @@ const QUOTES = [
   'Que votre présentation soit digne de la Communauté.'
 ];
 
+// Retire un nom de la liste, sauf s'il ne resterait plus personne
+function withoutName(list, name) {
+  const rest = list.filter(p => !sameName(p.name, name));
+  return rest.length > 0 ? rest : list;
+}
+
+// Membres actifs, sans le tirage en attente ni le dernier désigné du parchemin
+function getDrawPool() {
+  let pool = participants.filter(p => p.active);
+  if (pendingConfirmation) pool = withoutName(pool, pendingConfirmation);
+  if (log.length > 0) pool = withoutName(pool, log[0].name);
+  return pool;
+}
+
 function drawParticipant() {
   if (!canPerformAction('Draw')) {
     const remaining = getRemainingCooldown('Draw');
@@ -143,7 +148,7 @@ function drawParticipant() {
     return;
   }
 
-  const pool = participants.filter(p => p.active);
+  const pool = getDrawPool();
   if (pool.length === 0) {
     document.getElementById('warningText').style.display = 'block';
     return;
@@ -159,35 +164,40 @@ function drawParticipant() {
   }
 
   const btn = document.getElementById('btnDraw');
+  btn.disabled = true;
+  playDraw(chosen, quote, true).finally(() => { btn.disabled = false; });
+}
+
+// Joue l'animation de l'Oracle, puis affiche le résultat.
+// Un nouveau tirage ferme l'animation en cours. Si le tirage a été confirmé ou
+// annulé pendant l'animation, son résultat n'est plus proposé à la confirmation.
+let currentDraw = null;
+
+async function playDraw(chosen, quote, sound) {
+  if (currentDraw) currentDraw.controller.abort();
+  const names = getDrawPool().map(p => p.name); // avant d'oublier le tirage en attente
+  const draw = currentDraw = { controller: new AbortController(), cancelled: false };
+
   const nameEl = document.getElementById('resultName');
   const subEl = document.getElementById('resultSub');
-  const spinner = document.getElementById('spinningRune');
-  const confirmBtn = document.getElementById('btnConfirm');
-
-  btn.disabled = true;
   nameEl.classList.remove('revealed','flash');
   subEl.classList.remove('revealed');
   nameEl.textContent = '';
   subEl.textContent = '';
-  spinner.classList.add('active');
-  confirmBtn.style.display = 'none';
+  document.getElementById('btnConfirm').style.display = 'none';
+  pendingConfirmation = null;
 
-  const RUNES = ['⚗','⚔','🌙','⭐','🔮','💎','🌿','⚙'];
-  let count = 0;
-  const interval = setInterval(() => {
-    nameEl.textContent = pool[Math.floor(Math.random() * pool.length)].name;
-    nameEl.style.opacity = '0.4';
-    nameEl.style.transform = 'none';
-    spinner.textContent = RUNES[count % RUNES.length];
-    count++;
-  }, 80);
+  if (!names.includes(chosen)) names.push(chosen); // liste pas encore synchronisée
 
-  setTimeout(() => {
-    clearInterval(interval);
-    spinner.classList.remove('active');
-    displayDrawResult(chosen, quote);
-    btn.disabled = false;
-  }, 1400);
+  try {
+    await OracleTirage.play({ names, winner: chosen, sound, signal: draw.controller.signal });
+  } catch (error) {
+    console.error('Animation du tirage impossible :', error);
+  }
+
+  if (currentDraw !== draw) return;
+  currentDraw = null;
+  if (!draw.cancelled) displayDrawResult(chosen, quote);
 }
 
 // Helper function to display draw result
@@ -196,8 +206,6 @@ function displayDrawResult(chosen, quote) {
   const subEl = document.getElementById('resultSub');
   const confirmBtn = document.getElementById('btnConfirm');
 
-  nameEl.style.opacity = '';
-  nameEl.style.transform = '';
   nameEl.textContent = chosen;
   nameEl.classList.add('revealed','flash');
   subEl.textContent = quote;
@@ -205,41 +213,6 @@ function displayDrawResult(chosen, quote) {
 
   pendingConfirmation = chosen;
   confirmBtn.style.display = 'block';
-}
-
-// Simulate roulette animation for remote users
-function simulateRouletteAnimation(finalName, finalQuote) {
-  const pool = participants.filter(p => p.active);
-  if (pool.length === 0) return;
-
-  const nameEl = document.getElementById('resultName');
-  const subEl = document.getElementById('resultSub');
-  const spinner = document.getElementById('spinningRune');
-  const confirmBtn = document.getElementById('btnConfirm');
-
-  // Reset display
-  nameEl.classList.remove('revealed','flash');
-  subEl.classList.remove('revealed');
-  nameEl.textContent = '';
-  subEl.textContent = '';
-  spinner.classList.add('active');
-  confirmBtn.style.display = 'none';
-
-  const RUNES = ['⚗','⚔','🌙','⭐','🔮','💎','🌿','⚙'];
-  let count = 0;
-  const interval = setInterval(() => {
-    nameEl.textContent = pool[Math.floor(Math.random() * pool.length)].name;
-    nameEl.style.opacity = '0.4';
-    nameEl.style.transform = 'none';
-    spinner.textContent = RUNES[count % RUNES.length];
-    count++;
-  }, 80);
-
-  setTimeout(() => {
-    clearInterval(interval);
-    spinner.classList.remove('active');
-    displayDrawResult(finalName, finalQuote);
-  }, 1400);
 }
 
 // ── Confirmation ───────────────────────────────────────────────────────────
@@ -267,12 +240,6 @@ async function confirmSpeech() {
   //  log = log.slice(0, MAX_LOG_ENTRIES);
   //}
 
-  // Deactivate the person who just spoke for the next draw
-  //const personIndex = participants.findIndex(p => p.name === pendingConfirmation);
-  //if (personIndex !== -1) {
-  //  participants[personIndex].active = false;
-  //}
-
   save();
   renderLog();
   renderParticipants();
@@ -291,12 +258,13 @@ async function confirmSpeech() {
 // ── Participants ───────────────────────────────────────────────────────────
 function renderParticipants() {
   const grid = document.getElementById('participantsGrid');
-  const activeCount = participants.filter(p => p.active).length;
-  const stats = getDrawStats();
+  const active = participants.filter(p => p.active);
+  const pool = log.length > 0 ? withoutName(active, log[0].name) : active;
+  const resting = pool.length < active.length ? ` (${log[0].name} passe son tour)` : '';
 
   document.getElementById('countLabel').textContent = participants.length;
   document.getElementById('activeCountLabel').textContent =
-    participants.length ? `— ${activeCount} dans le tirage` : '';
+    participants.length ? `— ${pool.length} dans le tirage${resting}` : '';
 
   grid.innerHTML = participants.map((p, i) => {
     const percentage = getDrawPercentage(p.name);
@@ -327,7 +295,12 @@ function addParticipant() {
   const input = document.getElementById('newNameInput');
   const name  = input.value.trim();
   if (!name) return;
-  if (participants.some(p => p.name === name)) { input.value = ''; return; }
+  const existing = participants.find(p => sameName(p.name, name));
+  if (existing) {
+    alert(`${existing.name} fait déjà partie de la Communauté.`);
+    input.value = '';
+    return;
+  }
   participants.push({ name, active: true });
   input.value = '';
   save();
@@ -348,7 +321,6 @@ function renderLog() {
     return;
   }
 
-  const stats = getDrawStats();
 
   list.innerHTML = log.map((entry, i) => {
     const percentage = getDrawPercentage(entry.name);
@@ -423,6 +395,7 @@ async function initApp() {
     });
 
     // ✅ UN SEUL subscribeToCurrentDraw, avec la logique de timeout intégrée
+    let isFirstDrawState = true;
     subscribeToCurrentDraw((drawState) => {
       if (drawExpiryTimeout) {
         clearTimeout(drawExpiryTimeout);
@@ -437,7 +410,13 @@ async function initApp() {
         if (lastDrawTimestamp === null || drawTimestamp !== lastDrawTimestamp) {
           lastDrawTimestamp = drawTimestamp;
           if (drawState.sessionId !== mySessionId) {
-            simulateRouletteAnimation(drawState.name, drawState.quote);
+            if (isFirstDrawState) {
+              // Tirage antérieur à l'ouverture de la page : résultat sans animation
+              displayDrawResult(drawState.name, drawState.quote);
+            } else {
+              // Sans son : le navigateur le bloque sans clic de l'utilisateur
+              playDraw(drawState.name, drawState.quote, false);
+            }
           }
         }
 
@@ -456,6 +435,7 @@ async function initApp() {
       } else if (drawState === null) {
         resetResultDisplay();
       }
+      isFirstDrawState = false;
     });
 
   } else {

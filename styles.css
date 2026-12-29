@@ -284,20 +284,6 @@ body {
 }
 .result-sub.revealed { opacity: 1; }
 
-/* Spinning rune during draw */
-.spinning-rune {
-  font-size: 3rem;
-  animation: runeSpinFast 0.15s linear infinite;
-  display: none;
-  color: var(--gold);
-  text-shadow: 0 0 20px var(--gold);
-}
-.spinning-rune.active { display: block; }
-@keyframes runeSpinFast {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-
 /* Draw button */
 .btn-draw {
   display: block;
