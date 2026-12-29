@@ -2,7 +2,9 @@
    await OracleTirage.play({ names: ['Ana','Bob'], winner: 'Bob', sound: true });
    Le site choisit le vainqueur (winner) ; sans winner, il est tiré au sort ici.
    La promesse renvoie le nom désigné, à la fermeture de l'écran.
-   signal (AbortSignal, facultatif) : ferme l'écran avant la fin. */
+   signal (AbortSignal, facultatif) : ferme l'écran avant la fin.
+   target (élément, facultatif) : joue l'animation dans cet élément plutôt qu'en plein
+   écran ; elle se ferme alors toute seule après la révélation. */
 (function (root) {
   'use strict';
   const W = 384, H = 216, TAU = Math.PI * 2;
@@ -323,14 +325,15 @@
     const S = { names, win, seat: seats(names.length), times: hops(names.length, win), calm };
     return new Promise((done) => {
       const box = document.createElement('div');
-      box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Tirage de l\u2019Oracle');
-      box.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#0b0f24;display:flex;align-items:center;justify-content:center';
+      const target = opts.target || null;
+      box.className = 'oracle-stage'; box.setAttribute('role', target ? 'group' : 'dialog'); box.setAttribute('aria-label', 'Tirage de l\u2019Oracle');
+      box.style.cssText = target ? 'position:relative;width:100%;background:#0b0f24' : 'position:fixed;inset:0;z-index:99999;background:#0b0f24;display:flex;align-items:center;justify-content:center';
       const view = document.createElement('canvas'); view.width = W * 2; view.height = H * 2;
-      view.style.cssText = 'width:min(100vw,177.78vh);aspect-ratio:16/9;image-rendering:pixelated';
+      view.style.cssText = (target ? 'display:block;width:100%' : 'width:min(100vw,177.78vh)') + ';aspect-ratio:16/9;image-rendering:pixelated';
       const live = document.createElement('p'); live.setAttribute('aria-live', 'assertive'); live.style.cssText = 'position:absolute;left:-9999px';
       const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = 'Passer';
-      btn.style.cssText = 'position:absolute;right:16px;bottom:16px;padding:10px 18px;font:bold 15px "Courier New",monospace;color:#f4ecd6;background:#141b3c;border:3px solid #f2b84b;cursor:pointer';
-      box.append(view, live, btn); document.body.append(box);
+      btn.style.cssText = 'position:absolute;' + (target ? 'right:6px;bottom:6px;padding:5px 10px;font:bold 12px' : 'right:16px;bottom:16px;padding:10px 18px;font:bold 15px') + ' "Courier New",monospace;color:#f4ecd6;background:#141b3c;border:3px solid #f2b84b;cursor:pointer';
+      box.append(view, live, btn); (target || document.body).append(box);
       const g = view.getContext('2d'); g.imageSmoothingEnabled = false;
       let audio = null;
       if (opts.sound) try { audio = music(S.times); } catch (e) { console.warn('OracleTirage : son indisponible', e); }
@@ -339,13 +342,14 @@
       const act = () => { if (ended) finish(); else skipped = true; };
       const key = (e) => { if (e.key === 'Escape') act(); };
       if (opts.signal) opts.signal.addEventListener('abort', finish);
-      btn.addEventListener('click', act); document.addEventListener('keydown', key); if (!/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) btn.focus();   /* ne pas interrompre une saisie */
+      btn.addEventListener('click', act); document.addEventListener('keydown', key); if (!target && !/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) btn.focus();   /* ne pas interrompre une saisie */
       const loop = (now) => {
         if (start === null) start = now;
         if (skipped) { skipped = false; start = now - 13800; if (audio) audio.suspend(); }
         const t = (now - start) / 1000;
         try { frame(g, t, S); } catch (e) { console.error('OracleTirage :', e); finish(); return; }
         if (!ended && t > 13.6) { ended = true; btn.textContent = 'Continuer'; live.textContent = 'Le destin a désigné ' + names[win]; }
+        if (target && t > 16) { finish(); return; }
         raf = requestAnimationFrame(loop);
       };
       raf = requestAnimationFrame(loop);

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Le Conseil de la Mêlée Quotidienne</title>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700;900&family=Cinzel:wght@400;600;700&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=2">
+<link rel="stylesheet" href="styles.css?v=3">
 </head>
 <body>
 
@@ -57,7 +57,7 @@
       <div class="corner bl"><svg viewBox="0 0 28 28" fill="none"><path d="M2,26 L2,2 L26,2" stroke="#c9a84c" stroke-width="1.5" fill="none"/><path d="M2,8 L8,2" stroke="#c9a84c" stroke-width="0.5"/><circle cx="2" cy="2" r="2" fill="#c9a84c" opacity="0.6"/></svg></div>
       <div class="corner br"><svg viewBox="0 0 28 28" fill="none"><path d="M2,26 L2,2 L26,2" stroke="#c9a84c" stroke-width="1.5" fill="none"/><path d="M2,8 L8,2" stroke="#c9a84c" stroke-width="0.5"/><circle cx="2" cy="2" r="2" fill="#c9a84c" opacity="0.6"/></svg></div>
 
-      <div class="result-area">
+      <div class="result-area" id="resultArea">
         <p class="result-label">Le destin désigne…</p>
         <div class="result-name" id="resultName" aria-live="polite">???</div>
         <div class="result-sub" id="resultSub">Que Gandalf guide votre chemin</div>
@@ -69,6 +69,7 @@
       <button class="btn-confirm" id="btnConfirm" onclick="confirmSpeech()" style="display:none">
         ✓ &nbsp; Confirmer la prise de parole &nbsp; ✓
       </button>
+      <button class="btn-view" id="btnView" onclick="toggleDrawView()" title="Changer l'affichage de l'animation"></button>
       <p class="warning-text" id="warningText" style="display:none">Aucun membre actif — activez au moins un porteur du Destin !</p>
     </div>
 
@@ -125,9 +126,9 @@
 <script src="firebase.js"></script>
 
 <!-- Draw animation -->
-<script src="oracle-tirage.js?v=2"></script>
+<script src="oracle-tirage.js?v=3"></script>
 
 <!-- Main application script -->
-<script src="script.js?v=3"></script>
+<script src="script.js?v=4"></script>
 </body>
 </html>

@@ -284,6 +284,25 @@ body {
 }
 .result-sub.revealed { opacity: 1; }
 
+/* Animation jouée dans le cadre du résultat */
+.result-area.playing { padding: 0; }
+.result-area.playing > :not(.oracle-stage) { display: none; }
+
+.btn-view {
+  display: block;
+  margin: 0.8rem auto 0;
+  padding: 0.3rem 0.8rem;
+  font-family: 'Cinzel', serif;
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  color: var(--gold);
+  background: transparent;
+  border: 1px solid rgba(201,168,76,0.25);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.btn-view:hover { border-color: rgba(201,168,76,0.6); }
+
 /* Draw button */
 .btn-draw {
   display: block;

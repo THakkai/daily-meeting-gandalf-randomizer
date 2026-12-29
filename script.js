@@ -185,6 +185,21 @@ function drawParticipant() {
   }).finally(() => { btn.disabled = false; });
 }
 
+// Affichage de l'animation, propre à chaque navigateur : 'plein' (écran) ou 'cadre'
+const STORAGE_KEY_VIEW = 'lotr_daily_vue_animation';
+let drawView = localStorage.getItem(STORAGE_KEY_VIEW) === 'cadre' ? 'cadre' : 'plein';
+
+function renderDrawView() {
+  document.getElementById('btnView').textContent =
+    drawView === 'cadre' ? '▣ Animation dans le cadre' : '⛶ Animation en plein écran';
+}
+
+function toggleDrawView() {
+  drawView = drawView === 'cadre' ? 'plein' : 'cadre';
+  localStorage.setItem(STORAGE_KEY_VIEW, drawView);
+  renderDrawView();
+}
+
 // Joue l'animation de l'Oracle, puis affiche le résultat.
 // Un nouveau tirage ferme l'animation en cours. Si le tirage a été confirmé ou
 // annulé pendant l'animation, son résultat n'est plus proposé à la confirmation.
@@ -206,13 +221,18 @@ async function playDraw(chosen, quote, sound) {
   const names = participants.filter(p => p.active).map(p => p.name);
   if (!names.includes(chosen)) names.push(chosen); // liste pas encore synchronisée
 
+  const area = document.getElementById('resultArea');
+  const target = drawView === 'cadre' ? area : null;
+  area.classList.toggle('playing', target !== null);
+
   try {
-    await OracleTirage.play({ names, winner: chosen, sound, signal: draw.controller.signal });
+    await OracleTirage.play({ names, winner: chosen, sound, target, signal: draw.controller.signal });
   } catch (error) {
     console.error('Animation du tirage impossible :', error);
   }
 
   if (currentDraw !== draw) return false;
+  area.classList.remove('playing');
   currentDraw = null;
   if (draw.cancelled) return false;
   displayDrawResult(chosen, quote);
@@ -463,6 +483,7 @@ async function initApp() {
   }
 
   // Render initial UI
+  renderDrawView();
   renderParticipants();
   renderLog();
 }
