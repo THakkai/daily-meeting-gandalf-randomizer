@@ -8,14 +8,13 @@
 (function (root) {
   'use strict';
   const W = 384, H = 216, TAU = Math.PI * 2;
-  const C = { ink: '#0b0f24', night: '#141b3c', dusk: '#3a3266', far: '#2c3766', near: '#1c2548', gold: '#f2b84b', white: '#f4ecd6', teal: '#5fd3b0', cyan: '#9ff4ff', red: '#d8485f', grass: '#24503f', stone: '#7d7f99', leaf: '#3f7a4c', shell: '#8a6a35', skin: '#9dbe6a', wood: '#9a6b45' };
+  const C = { ink: '#0b0f24', night: '#141b3c', dusk: '#3a3266', far: '#2c3766', near: '#1c2548', gold: '#f2b84b', white: '#f4ecd6', teal: '#5fd3b0', cyan: '#9ff4ff', red: '#d8485f', grass: '#24503f', stone: '#7d7f99' };
   const KINDS = [['fox', '#e0763a'], ['owl', '#9a6b45'], ['frog', '#72b84e'], ['badger', '#6a7090'], ['rabbit', '#c9b8a6'], ['hog', '#8a5a40'], ['mouse', '#a9a3b8']];
   const CAPES = ['#3f7a4c', '#d8485f', '#e0763a', '#3b6fd0', '#5fd3b0', '#8a55c0', '#f2b84b'];
 
   const clamp = (v) => Math.max(0, Math.min(1, v));
   const seg = (t, a, b) => clamp((t - a) / (b - a));
   const out = (k) => 1 - Math.pow(1 - k, 3);
-  const inout = (k) => (k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
   const back = (k) => 1 + 2.7 * Math.pow(k - 1, 3) + 1.7 * Math.pow(k - 1, 2);
   const lerp = (a, b, k) => a + (b - a) * k;
   const rng = (s) => () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;

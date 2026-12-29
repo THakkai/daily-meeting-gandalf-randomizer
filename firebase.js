@@ -55,6 +55,14 @@ async function saveLogToFirebase(logEntry) {
   }
 }
 
+// Entrées du parchemin contenues dans un résultat Firestore
+function toLogs(snapshot) {
+  return snapshot.docs.map(doc => {
+    const { name, date, time } = doc.data();
+    return { id: doc.id, name, date, time };
+  });
+}
+
 /**
  * Load all logs from Firebase
  * @returns {Promise<Array>} Array of log entries sorted by timestamp (newest first)
@@ -65,16 +73,7 @@ async function loadLogsFromFirebase() {
       .orderBy('timestamp', 'desc')
       .get();
 
-    const logs = [];
-    snapshot.forEach(doc => {
-      const data = doc.data();
-      logs.push({
-        id: doc.id,
-        name: data.name,
-        date: data.date,
-        time: data.time
-      });
-    });
+    const logs = toLogs(snapshot);
 
     console.log(`Loaded ${logs.length} log entries from Firebase`);
     return logs;
@@ -116,16 +115,7 @@ function subscribeToLogs(callback) {
   return logsCollection
     .orderBy('timestamp', 'desc')
     .onSnapshot(snapshot => {
-      const logs = [];
-      snapshot.forEach(doc => {
-        const data = doc.data();
-        logs.push({
-          id: doc.id,
-          name: data.name,
-          date: data.date,
-          time: data.time
-        });
-      });
+      const logs = toLogs(snapshot);
       callback(logs);
     }, error => {
       console.error('Error subscribing to logs:', error);

@@ -1,7 +1,5 @@
 // ── State ──────────────────────────────────────────────────────────────────
 const STORAGE_KEY_P = 'lotr_daily_participants_v2';
-const STORAGE_KEY_L = 'lotr_daily_log';
-const MAX_LOG_ENTRIES = 100;
 const mySessionId = Math.random().toString(36).substr(2, 9);
 
 const DEFAULT_PARTICIPANTS = [
@@ -27,31 +25,19 @@ const RATE_LIMITS = {
   ClearLog: 10000,  // 10 seconds between log clears
 };
 
-const rateLimitState = {
-  lastDrawTime: 0,
-  lastConfirmTime: 0,
-  lastClearLogTime: 0,
-};
-
-function canPerformAction(actionType) {
-  const now = Date.now();
-  const lastTime = rateLimitState[`last${actionType}Time`] ?? 0;
-  const cooldown = RATE_LIMITS[actionType];
-
-  return (now - lastTime) >= cooldown;
-}
+const lastActionTime = {}; // horodatage de la dernière action, par type
 
 function updateActionTime(actionType) {
-  rateLimitState[`last${actionType}Time`] = Date.now();
+  lastActionTime[actionType] = Date.now();
 }
 
-function getRemainingCooldown(actionType) {
-  const now = Date.now();
-  const lastTime = rateLimitState[`last${actionType}Time`] ?? 0; // ← 0 par défaut si undefined
-  const cooldown = RATE_LIMITS[actionType];
-  const remaining = cooldown - (now - lastTime);
-
-  return Math.max(0, Math.ceil(remaining / 1000));
+// Prévient l'utilisateur et renvoie true si l'action est répétée trop vite
+function isCoolingDown(actionType, label) {
+  const elapsed = Date.now() - (lastActionTime[actionType] ?? 0);
+  const remaining = Math.ceil((RATE_LIMITS[actionType] - elapsed) / 1000);
+  if (remaining <= 0) return false;
+  alert(`Veuillez patienter ${remaining} seconde${remaining > 1 ? 's' : ''} avant ${label}.\n\nCette limite protège contre les abus.`);
+  return true;
 }
 
 // ── Persistence ────────────────────────────────────────────────────────────
@@ -159,11 +145,7 @@ function wakeUp(members) {
 }
 
 function drawParticipant() {
-  if (!canPerformAction('Draw')) {
-    const remaining = getRemainingCooldown('Draw');
-    alert(`Veuillez patienter ${remaining} seconde${remaining > 1 ? 's' : ''} avant de relancer le tirage.\n\nCette limite protège contre les abus.`);
-    return;
-  }
+  if (isCoolingDown('Draw', 'de relancer le tirage')) return;
 
   const pool = participants.filter(p => p.active);
   if (pool.length === 0) {
@@ -264,11 +246,7 @@ async function confirmSpeech() {
   if (!pendingConfirmation) return;
 
   // Rate limiting check
-  if (!canPerformAction('Confirm')) {
-    const remaining = getRemainingCooldown('Confirm');
-    alert(`Veuillez patienter ${remaining} seconde${remaining > 1 ? 's' : ''} avant de confirmer à nouveau.\n\nCette limite protège contre les abus.`);
-    return;
-  }
+  if (isCoolingDown('Confirm', 'de confirmer à nouveau')) return;
 
   // Update rate limit timestamp
   updateActionTime('Confirm');
@@ -282,11 +260,6 @@ async function confirmSpeech() {
   // Ceux qui passaient leur tour reviennent, la personne confirmée passe le sien
   wakeUp(participants);
   letRest(pendingConfirmation);
-
-  // Limit log to 10 entries
-  //if (log.length > MAX_LOG_ENTRIES) {
-  //  log = log.slice(0, MAX_LOG_ENTRIES);
-  //}
 
   save();
   renderLog();
@@ -384,11 +357,7 @@ function renderLog() {
 
 function clearLog() {
   // Rate limiting check
-  if (!canPerformAction('ClearLog')) {
-    const remaining = getRemainingCooldown('ClearLog');
-    alert(`Veuillez patienter ${remaining} seconde${remaining > 1 ? 's' : ''} avant d'effacer à nouveau le parchemin.\n\nCette limite protège contre les abus.`);
-    return;
-  }
+  if (isCoolingDown('ClearLog', "d'effacer à nouveau le parchemin")) return;
 
   if (!confirm('Effacer tout le parchemin des désignés ?')) return;
 
