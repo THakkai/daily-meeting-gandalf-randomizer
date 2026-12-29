@@ -348,7 +348,7 @@
         if (skipped) { skipped = false; start = now - 13800; if (audio) audio.suspend(); }
         const t = (now - start) / 1000;
         try { frame(g, t, S); } catch (e) { console.error('OracleTirage :', e); finish(); return; }
-        if (!ended && t > 13.6) { ended = true; btn.textContent = 'Continuer'; live.textContent = 'Le destin a désigné ' + names[win]; }
+        if (!ended && t > 13.6) { ended = true; if (target) btn.hidden = true; else btn.textContent = 'Continuer'; live.textContent = 'Le destin a désigné ' + names[win]; }
         if (target && t > 16) { finish(); return; }
         raf = requestAnimationFrame(loop);
       };

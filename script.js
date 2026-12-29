@@ -187,7 +187,7 @@ function drawParticipant() {
 
 // Affichage de l'animation, propre à chaque navigateur : 'plein' (écran) ou 'cadre'
 const STORAGE_KEY_VIEW = 'lotr_daily_vue_animation';
-let drawView = localStorage.getItem(STORAGE_KEY_VIEW) === 'cadre' ? 'cadre' : 'plein';
+let drawView = localStorage.getItem(STORAGE_KEY_VIEW) === 'plein' ? 'plein' : 'cadre';
 
 function renderDrawView() {
   document.getElementById('btnView').textContent =
