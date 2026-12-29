@@ -124,23 +124,18 @@ const QUOTES = [
   'Que votre présentation soit digne de la Communauté.'
 ];
 
-// Fait passer son tour à un membre : il est désactivé dans l'onglet Membres, où l'on
-// peut le réactiver à la main. `resting` le distingue d'un membre désactivé à la main,
-// qui, lui, ne revient jamais tout seul.
+// À la confirmation, la personne désignée passe son prochain tour : elle est désactivée
+// dans l'onglet Membres, où l'on peut la réactiver à la main, et la précédente revient.
+// `resting` les distingue des membres désactivés à la main, qui ne reviennent jamais seuls.
 function letRest(name) {
-  const others = participants.filter(p => !sameName(p.name, name));
-  if (!others.some(p => p.active)) wakeUp(others); // plus personne à tirer : nouveau tour
-  if (!others.some(p => p.active)) return;         // seul membre disponible : il reste
+  participants.filter(p => p.resting).forEach(p => {
+    p.active = true;
+    delete p.resting;
+  });
+  if (!participants.some(p => p.active && !sameName(p.name, name))) return; // seul disponible : il reste
   participants.filter(p => sameName(p.name, name)).forEach(p => {
     p.active = false;
     p.resting = true;
-  });
-}
-
-function wakeUp(members) {
-  members.filter(p => p.resting).forEach(p => {
-    p.active = true;
-    delete p.resting;
   });
 }
 
@@ -164,12 +159,7 @@ function drawParticipant() {
 
   const btn = document.getElementById('btnDraw');
   btn.disabled = true;
-  playDraw(chosen, quote, true).then(shown => {
-    if (!shown) return;
-    letRest(chosen); // après l'animation, pour ne pas dévoiler le résultat
-    save();
-    renderParticipants();
-  }).finally(() => { btn.disabled = false; });
+  playDraw(chosen, quote, true).finally(() => { btn.disabled = false; });
 }
 
 // Affichage de l'animation, propre à chaque navigateur : 'plein' (écran) ou 'cadre'
@@ -218,12 +208,10 @@ async function playDraw(chosen, quote, sound) {
     console.error('Animation du tirage impossible :', error);
   }
 
-  if (currentDraw !== draw) return false;
+  if (currentDraw !== draw) return;
   area.classList.remove('playing');
   currentDraw = null;
-  if (draw.cancelled) return false;
-  displayDrawResult(chosen, quote);
-  return true;
+  if (!draw.cancelled) displayDrawResult(chosen, quote);
 }
 
 // Helper function to display draw result
@@ -257,8 +245,6 @@ async function confirmSpeech() {
   // Add to local log array first for immediate UI update
   log.unshift(newEntry);
 
-  // Ceux qui passaient leur tour reviennent, la personne confirmée passe le sien
-  wakeUp(participants);
   letRest(pendingConfirmation);
 
   save();
