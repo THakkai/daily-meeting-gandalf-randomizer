@@ -133,18 +133,24 @@ const QUOTES = [
   'Que votre présentation soit digne de la Communauté.'
 ];
 
-// Retire un nom de la liste, sauf s'il ne resterait plus personne
-function withoutName(list, name) {
-  const rest = list.filter(p => !sameName(p.name, name));
-  return rest.length > 0 ? rest : list;
+// Fait passer son tour à un membre : il est désactivé dans l'onglet Membres, où l'on
+// peut le réactiver à la main. `resting` le distingue d'un membre désactivé à la main,
+// qui, lui, ne revient jamais tout seul.
+function letRest(name) {
+  const others = participants.filter(p => !sameName(p.name, name));
+  if (!others.some(p => p.active)) wakeUp(others); // plus personne à tirer : nouveau tour
+  if (!others.some(p => p.active)) return;         // seul membre disponible : il reste
+  participants.filter(p => sameName(p.name, name)).forEach(p => {
+    p.active = false;
+    p.resting = true;
+  });
 }
 
-// Membres actifs, sans le tirage en attente ni le dernier désigné du parchemin
-function getDrawPool() {
-  let pool = participants.filter(p => p.active);
-  if (pendingConfirmation) pool = withoutName(pool, pendingConfirmation);
-  if (log.length > 0) pool = withoutName(pool, log[0].name);
-  return pool;
+function wakeUp(members) {
+  members.filter(p => p.resting).forEach(p => {
+    p.active = true;
+    delete p.resting;
+  });
 }
 
 function drawParticipant() {
@@ -154,7 +160,7 @@ function drawParticipant() {
     return;
   }
 
-  const pool = getDrawPool();
+  const pool = participants.filter(p => p.active);
   if (pool.length === 0) {
     document.getElementById('warningText').style.display = 'block';
     return;
@@ -171,7 +177,12 @@ function drawParticipant() {
 
   const btn = document.getElementById('btnDraw');
   btn.disabled = true;
-  playDraw(chosen, quote, true).finally(() => { btn.disabled = false; });
+  playDraw(chosen, quote, true).then(shown => {
+    if (!shown) return;
+    letRest(chosen); // après l'animation, pour ne pas dévoiler le résultat
+    save();
+    renderParticipants();
+  }).finally(() => { btn.disabled = false; });
 }
 
 // Joue l'animation de l'Oracle, puis affiche le résultat.
@@ -181,7 +192,6 @@ let currentDraw = null;
 
 async function playDraw(chosen, quote, sound) {
   if (currentDraw) currentDraw.controller.abort();
-  const names = getDrawPool().map(p => p.name); // avant d'oublier le tirage en attente
   const draw = currentDraw = { controller: new AbortController(), cancelled: false };
 
   const nameEl = document.getElementById('resultName');
@@ -193,6 +203,7 @@ async function playDraw(chosen, quote, sound) {
   document.getElementById('btnConfirm').style.display = 'none';
   pendingConfirmation = null;
 
+  const names = participants.filter(p => p.active).map(p => p.name);
   if (!names.includes(chosen)) names.push(chosen); // liste pas encore synchronisée
 
   try {
@@ -201,9 +212,11 @@ async function playDraw(chosen, quote, sound) {
     console.error('Animation du tirage impossible :', error);
   }
 
-  if (currentDraw !== draw) return;
+  if (currentDraw !== draw) return false;
   currentDraw = null;
-  if (!draw.cancelled) displayDrawResult(chosen, quote);
+  if (draw.cancelled) return false;
+  displayDrawResult(chosen, quote);
+  return true;
 }
 
 // Helper function to display draw result
@@ -241,6 +254,10 @@ async function confirmSpeech() {
   // Add to local log array first for immediate UI update
   log.unshift(newEntry);
 
+  // Ceux qui passaient leur tour reviennent, la personne confirmée passe le sien
+  wakeUp(participants);
+  letRest(pendingConfirmation);
+
   // Limit log to 10 entries
   //if (log.length > MAX_LOG_ENTRIES) {
   //  log = log.slice(0, MAX_LOG_ENTRIES);
@@ -260,13 +277,13 @@ async function confirmSpeech() {
 // ── Participants ───────────────────────────────────────────────────────────
 function renderParticipants() {
   const grid = document.getElementById('participantsGrid');
-  const active = participants.filter(p => p.active);
-  const pool = log.length > 0 ? withoutName(active, log[0].name) : active;
-  const resting = pool.length < active.length ? ` (${log[0].name} passe son tour)` : '';
+  const activeCount = participants.filter(p => p.active).length;
+  const restingNames = participants.filter(p => p.resting && !p.active).map(p => p.name);
+  const resting = restingNames.length ? ` · au repos : ${restingNames.join(', ')}` : '';
 
   document.getElementById('countLabel').textContent = participants.length;
   document.getElementById('activeCountLabel').textContent =
-    participants.length ? `— ${pool.length} dans le tirage${resting}` : '';
+    participants.length ? `— ${activeCount} dans le tirage${resting}` : '';
 
   grid.innerHTML = participants.map((p, i) => {
     const percentage = getDrawPercentage(p.name);
@@ -274,11 +291,11 @@ function renderParticipants() {
 
     return `
       <div class="participant-chip ${p.active ? 'is-active' : 'is-inactive'}"
-           onclick="toggleParticipant(${i})" title="${p.active ? 'Exclure du tirage' : 'Inclure dans le tirage'}">
+           onclick="toggleParticipant(${i})" title="${p.active ? 'Exclure du tirage' : p.resting ? 'Passe son tour — cliquer pour le remettre dans le tirage' : 'Inclure dans le tirage'}">
         <span class="chip-name">${p.name}${statsText}</span>
         <button class="chip-toggle" onclick="event.stopPropagation(); toggleParticipant(${i})"
                 title="${p.active ? 'Désactiver' : 'Activer'}">
-          ${p.active ? '🕯' : '💀'}
+          ${p.active ? '🕯' : p.resting ? '💤' : '💀'}
         </button>
         <button class="chip-delete" onclick="event.stopPropagation(); removeParticipant(${i})"
                 title="Retirer définitivement ${p.name}">×</button>
@@ -289,6 +306,7 @@ function renderParticipants() {
 
 function toggleParticipant(i) {
   participants[i].active = !participants[i].active;
+  delete participants[i].resting; // choix manuel
   save();
   renderParticipants();
 }
